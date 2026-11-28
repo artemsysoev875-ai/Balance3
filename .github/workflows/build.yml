@@ -11,9 +11,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unpack project
+      - name: Unpack project and add repository mirror
         run: |
           unzip -q "$(ls *.zip | head -1)" -d project
+          cat > project/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+              }
+          }
+          rootProject.name = "Balance"
+          include(":app")
+          EOF
           ls project
 
       - uses: actions/setup-java@v4
@@ -23,7 +43,6 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
@@ -33,7 +52,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: project
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --stacktrace -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000
 
       - name: Verify APK exists and is valid
         run: |
